@@ -24,6 +24,8 @@ export function entryToText(e: LogEntry, mode: TimeMode, sourceLabel?: string): 
 }
 
 export interface RowColumns {
+  time?: boolean;
+  level?: boolean;
   timeMode: TimeMode;
   withDate: boolean;
   /** Source label when the source column is shown. */
@@ -38,7 +40,9 @@ export interface RowColumns {
  * would break the alignment), and only the last cell, the message, may span several lines.
  */
 export function entryToCells(e: LogEntry, cols: RowColumns): string[] {
-  const parts = [formatTime(e.tsMs, cols.timeMode, cols.withDate), e.level === 'OTHER' ? '' : e.level];
+  const parts: string[] = [];
+  if (cols.time !== false) parts.push(formatTime(e.tsMs, cols.timeMode, cols.withDate));
+  if (cols.level !== false) parts.push(e.level === 'OTHER' ? '' : e.level);
   if (cols.source !== undefined) parts.push(cols.source);
   if (cols.logger) parts.push(e.logger);
   if (cols.thread) parts.push(e.thread);

@@ -8,31 +8,35 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
+    <header>
+      <img src="icons/icon48.png" width="28" height="28" alt="" />
+      LogPane <span>Settings</span>
+    </header>
     <main>
-      <h1>LogPane</h1>
-      <p class="dim">Everything runs locally in your browser. No data leaves the page.</p>
-
       <div id="pending" hidden></div>
-
-      <h2>Open automatically</h2>
+      <h1>Open logs automatically</h1>
       <p>
-        On these domains LogPane replaces Kubernetes / OpenShift “Raw” pod log pages
-        (<code>/api/kubernetes/api/v1/namespaces/…/pods/…/log</code>) automatically. Chrome asks for
-        access to each domain once. Only <code>https://</code> domains (and <code>localhost</code>) can be
-        added. Without this, click the toolbar button on a Raw page.
+        Choose where LogPane opens Kubernetes and OpenShift Raw pod logs automatically.
+        Chrome asks for access to each domain once. LogPane processes your logs locally in the browser.
       </p>
-      <ul id="origins"></ul>
-      <form id="add-form">
-        <input id="origin-input" placeholder="https://console-openshift-console.apps.example.com" autocomplete="off" />
-        <button type="submit" class="primary">Add domain</button>
-      </form>
-      <div id="status" role="status"></div>
+      <section>
+        <h2>Allowed domains</h2>
+        <ul id="origins"></ul>
+        <form id="add-form">
+          <input id="origin-input" aria-label="Domain" placeholder="https://console.example.com" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="primary">Add domain</button>
+        </form>
+        <p class="dim">Use an HTTPS domain or localhost. Wildcards are unsupported.</p>
+        <div id="status" role="status"></div>
+      </section>
 
       <h2>Other ways to open logs</h2>
       <p>
-        Click the toolbar button on any other page to open the file viewer: drop downloaded
-        <code>.log</code> files or paste log text. To open local files directly from
-        <code>file://</code>, enable “Allow access to file URLs” on the extension’s details page.
+        Click the LogPane toolbar button on a Raw page to open it once. On other pages, the button
+        opens the file viewer where you can drop files or paste text.
+      </p>
+      <p>
+        To open <code>file://</code> URLs directly, enable “Allow access to file URLs” on the extension’s details page.
       </p>
     </main>
     <script src="options.js"></script>

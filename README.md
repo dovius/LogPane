@@ -11,10 +11,11 @@ OpenShift console's **Raw** pod log).
 
 ## Download
 
-- **Standalone:** [`logpane.html`](https://github.com/dovius/LogPane/releases/latest/download/logpane.html).
+- **Chrome** — Install [LogPane from the Chrome Web Store](https://chromewebstore.google.com/detail/bciocgikmopgpdcdmbeicpoipgmblmai) for automatic updates.
+- **Standalone** — [`logpane.html`](https://github.com/dovius/LogPane/releases/latest/download/logpane.html).
   Open it in your browser, then drop `.log` files on it or paste log text. It is one self-contained file
   with nothing to install, so it works where extensions are blocked by policy and can be passed around.
-- **Extension:** [`logpane-extension.zip`](https://github.com/dovius/LogPane/releases/latest/download/logpane-extension.zip).
+- **Manual install for Chrome or Edge** — [`logpane-extension.zip`](https://github.com/dovius/LogPane/releases/latest/download/logpane-extension.zip).
   Unzip it, go to `chrome://extensions` (Edge: `edge://extensions`), enable **Developer mode**, click
   **Load unpacked** and select the unzipped folder. Only the extension can open a log page in place,
   open Raw logs automatically, and Reload / Tail them.
@@ -33,7 +34,7 @@ Details: [PRIVACY.md](PRIVACY.md).
 
 ## Features
 
-- **Readable list**: time, level, logger, message, plus optional thread and source columns. Level-coloured rows. Virtualised, so 50,000+ lines scroll smoothly.
+- **Readable list**: time, level, logger, message, plus optional thread and source columns. On narrow screens the message gets its own line. Time, level and logger columns disappear when the log has no values for them. The list is virtualised so 50,000+ lines scroll smoothly.
 - **Search**: terms are ANDed, `"exact phrase"`, `-exclude`. Regex and case-sensitive toggles are available. Search covers messages, MDC / structured fields, and exception types and messages.
 - **Filters**: severity chips (click shows only that level, Ctrl/⌘/Shift-click toggles), logger picker, and a time range (from / to, or the last 1 min … 6 hours of the log). When nothing matches, each active filter can be removed on its own.
 - **Related events**: click a trace ID, correlation ID or request ID to see every entry of that request.
@@ -77,8 +78,9 @@ their entry. Timestamps keep full nanosecond precision for ordering.
 
 - **On a log page**: click the LogPane toolbar button on any plain-text log page. Click again, or use **Raw**, to switch back to the original text.
 - **Open automatically**: the first time you open a Raw pod log with the toolbar button, LogPane offers to open that console's Raw logs automatically. Click **Enable…**, confirm in the small window, and allow access in Chrome's prompt. The setting is also under View ▾ and in the extension options. From then on, clicking **Raw** in the console opens the log straight in LogPane. The raw text never flashes: it stays hidden while it downloads, and pages that are not JSON logs are left alone.
-- **Local files**: click the toolbar button on any other page, then drop `.log` / `.json` / `.ndjson` files or paste text.
-- **Without installing anything**: the standalone [`logpane.html`](#download) (or `dist/standalone/logpane.html` after a build) is the same file viewer as one self-contained HTML file. Open it from disk and drop a log on it. It works only with what you give it, files and pasted text, so there are no URLs, Reload or Tail, and no network code at all.
+- **Local files** — Click the toolbar button on any other page, then drop `.log` / `.json` / `.ndjson` files or paste text. Press Ctrl+Enter or ⌘+Enter to open text from the paste box.
+- **Try the viewer** — Choose **Open sample log** for a fictional order service. Press `n` to inspect a failed checkout and click the trace ID to see the related events.
+- **Without installing anything** — The standalone [`logpane.html`](#download) (or `dist/standalone/logpane.html` after a build) includes the same file viewer and sample. It has no network code, URL input, Reload or Tail.
 
 ## Install from source
 
@@ -111,9 +113,8 @@ The release notes list the commit subjects since the previous tag. A tag with a 
 becomes a pre-release, which the `latest/download` links skip. If the workflow fails, fix the cause and re-run
 it from the Actions tab. A re-run replaces the files of a release that already exists.
 
-For the Chrome Web Store, upload `logpane-extension.zip` from the release in the developer dashboard. The store
-only looks at the manifest version, which must increase with every upload. The tags let anyone check which
-source a store version was built from.
+For the Chrome Web Store, follow the [update checklist](store/listing.md) for the existing item.
+The package version must increase with every upload. The tag identifies the source for that version.
 
 ## Development
 

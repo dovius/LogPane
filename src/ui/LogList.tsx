@@ -10,6 +10,8 @@ import { abbreviateLogger, listText } from './format';
 import { Pieces } from './widgets';
 
 export interface Columns {
+  time: boolean;
+  level: boolean;
   source: boolean;
   logger: boolean;
   thread: boolean;
@@ -26,28 +28,26 @@ export interface ListApi {
 
 const OVERSCAN = 12;
 
-/**
- * Source / logger / thread shrink before the message does, so the message keeps at least 24ch.
- * `narrow` (phones) uses fixed columns and lets the message take whatever is left.
- */
-export function gridTemplate(cols: Columns, withDate: boolean, narrow = false): string {
-  return [
-    withDate ? '19ch' : '13ch',
-    '6ch',
-    cols.source ? (narrow ? '16ch' : 'minmax(10ch, 26ch)') : '',
-    cols.logger ? (narrow ? '20ch' : 'minmax(10ch, 26ch)') : '',
-    cols.thread ? (narrow ? '14ch' : 'minmax(8ch, 20ch)') : '',
-    narrow ? 'minmax(0, 1fr)' : 'minmax(24ch, 1fr)',
-  ].filter(Boolean).join(' ');
+/** On narrow panes the message gets a full second line beneath the metadata. */
+function gridTemplate(cols: Columns, withDate: boolean, compact: boolean): string {
+  const tracks: string[] = [];
+  if (cols.time) tracks.push(withDate ? 'min(46%, 19ch)' : '13ch');
+  if (cols.level) tracks.push('7ch');
+  if (cols.source) tracks.push(compact ? 'minmax(0, 1fr)' : 'minmax(9ch, 27ch)');
+  if (cols.logger) tracks.push(compact ? 'minmax(0, 1fr)' : 'minmax(10ch, 28ch)');
+  if (cols.thread) tracks.push(compact ? 'minmax(0, 1fr)' : 'minmax(8ch, 20ch)');
+  if (!compact) tracks.push('minmax(24ch, 1fr)');
+  else if (!(cols.source || cols.logger || cols.thread)) tracks.push('1fr');
+  return tracks.join(' ');
 }
 
-export function ColumnHeader({ cols, timeMode }: { cols: Columns; timeMode: TimeMode }) {
+function ColumnHeader({ cols, timeMode, grid, width }: { cols: Columns; timeMode: TimeMode; grid: string; width: number }) {
   return (
-    <div class="lv-row lv-head" role="row">
-      <span>
-        Time <span class="lv-head-note">{timeMode === 'utc' ? 'UTC' : 'local'}</span>
-      </span>
-      <span>Level</span>
+    <div class="lv-row lv-head" role="row" style={{ '--lv-cols': grid, width: width || undefined }}>
+      {cols.time && (
+        <span>Time <span class="lv-head-note">{timeMode === 'utc' ? 'UTC' : 'local'}</span></span>
+      )}
+      {cols.level && <span>Level</span>}
       {cols.source && <span>Source</span>}
       {cols.logger && <span>Logger</span>}
       {cols.thread && <span>Thread</span>}
@@ -59,10 +59,10 @@ export function ColumnHeader({ cols, timeMode }: { cols: Columns; timeMode: Time
 export function LogList(props: {
   entries: readonly LogEntry[];
   indices: readonly number[];
-  selected: LogEntry | null;
+  selectedPos: number;
   flash: LogEntry | null;
   onSelect: (e: LogEntry | null) => void;
-  rowHeight: number;
+  fontSize: number;
   highlight: RegExp | null;
   highlightMax?: number;
   timeMode: TimeMode;
@@ -71,16 +71,21 @@ export function LogList(props: {
   sources: ReadonlyMap<number, SourceInfo>;
   apiRef: RefObject<ListApi>;
 }) {
-  const { entries, indices, rowHeight: rowH } = props;
+  const { entries, indices, fontSize, cols } = props;
   const ref = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
-  const [height, setHeight] = useState(600);
+  const [{ width, height }, setSize] = useState({ width: window.innerWidth, height: 600 });
+  const columnCount = Object.values(cols).filter(Boolean).length;
+  // Allow roughly 12em per metadata column, plus room for a useful message preview.
+  const compact = columnCount > 0 && width < (14 + columnCount * 12 + (props.withDate ? 4 : 0)) * fontSize;
+  const grid = gridTemplate(cols, props.withDate, compact);
+  const rowH = (Math.round(fontSize * 1.5) + 10) * (compact ? 2 : 1);
   const atBottom = useRef(true);
   const total = indices.length;
 
   useEffect(() => {
     const el = ref.current!;
-    const ro = new ResizeObserver(() => setHeight(el.clientHeight));
+    const ro = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -117,7 +122,7 @@ export function LogList(props: {
       const rows: string[][] = [];
       for (let pos = Math.min(...positions); pos <= Math.max(...positions); pos++) {
         const e = entries[indices[pos]];
-        rows.push(entryToCells(e, { timeMode, withDate, logger: cols.logger, thread: cols.thread, source: cols.source ? sources.get(e.sourceId)?.label ?? '' : undefined }));
+        rows.push(entryToCells(e, { ...cols, timeMode, withDate, source: cols.source ? sources.get(e.sourceId)?.label ?? '' : undefined }));
       }
       const safe = rows.map((row) => row.map(escapeControls));
       ev.clipboardData?.setData('text/plain', alignRows(safe));
@@ -157,11 +162,19 @@ export function LogList(props: {
     },
   };
 
-  // Stick to the bottom while new lines arrive (tail), like `tail -f`.
+  // Keep the same line in view when changing font size or switching to two-line rows.
+  const oldHeight = useRef(rowH);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [total]);
+    if (!el) return;
+    if (atBottom.current) el.scrollTop = el.scrollHeight;
+    else if (oldHeight.current !== rowH) el.scrollTop *= rowH / oldHeight.current;
+    oldHeight.current = rowH;
+  }, [total, rowH]);
+
+  useLayoutEffect(() => {
+    props.apiRef.current?.scrollToPos(props.selectedPos, 'nearest');
+  }, [props.selectedPos, height, rowH]);
 
   const onScroll = (e: Event) => {
     const el = e.currentTarget as HTMLDivElement;
@@ -179,7 +192,7 @@ export function LogList(props: {
         key={`${e.sourceId}:${e.lineNo}`}
         pos={pos}
         e={e}
-        selected={e === props.selected}
+        selected={pos === props.selectedPos}
         flash={e === props.flash}
         onSelect={props.onSelect}
         highlight={props.highlight}
@@ -193,11 +206,22 @@ export function LogList(props: {
   }
 
   return (
-    <div class="lv-list" ref={ref} onScroll={onScroll} tabIndex={0} role="grid">
-      <div class="lv-list-inner" style={{ height: `${total * rowH}px` }}>
-        <div class="lv-list-rows" style={{ transform: `translateY(${start * rowH}px)` }}>{rows}</div>
+    <>
+      {!compact && <ColumnHeader cols={cols} timeMode={props.timeMode} grid={grid} width={width} />}
+      <div
+        class={compact ? 'lv-list lv-compact' : 'lv-list'}
+        style={{ '--lv-cols': grid, '--lv-row-h': `${rowH}px` }}
+        ref={ref}
+        onScroll={onScroll}
+        tabIndex={0}
+        role="grid"
+        aria-label="Log entries"
+      >
+        <div class="lv-list-inner" style={{ height: `${total * rowH}px` }}>
+          <div class="lv-list-rows" style={{ transform: `translateY(${start * rowH}px)` }}>{rows}</div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -221,6 +245,7 @@ function Row(props: {
     <div
       class={cls}
       role="row"
+      aria-selected={props.selected}
       data-pos={props.pos}
       onClick={() => {
         // Selecting text inside a row should not open or close the details panel.
@@ -228,10 +253,12 @@ function Row(props: {
         props.onSelect(props.selected ? null : e);
       }}
     >
-      <span class={`lv-c-time${e.tsInherited ? ' lv-dim' : ''}`} title={e.tsText}>
-        {formatTime(e.tsMs, props.timeMode, props.withDate)}
-      </span>
-      <span class="lv-c-level">{e.level !== 'OTHER' && <span class={`lv-lvl lv-lvl-${e.level}`}>{e.level}</span>}</span>
+      {cols.time && (
+        <span class={`lv-c-time${e.tsInherited ? ' lv-dim' : ''}`} title={e.tsText}>
+          {formatTime(e.tsMs, props.timeMode, props.withDate)}
+        </span>
+      )}
+      {cols.level && <span class="lv-c-level">{e.level !== 'OTHER' && <span class={`lv-lvl lv-lvl-${e.level}`}>{e.level}</span>}</span>}
       {cols.source && (
         <span class="lv-c-src" title={props.source?.label}>
           <i class="lv-dot" style={{ background: props.source?.color }} />

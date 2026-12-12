@@ -9,12 +9,14 @@ import { LEVELS, type Level, type LogEntry } from '../core/types';
 import { AddSourceDialog } from './AddSourceDialog';
 import { copyText, downloadText } from './clipboard';
 import { DetailsPanel, type CopyWhat } from './DetailsPanel';
+import { EmptyState } from './EmptyState';
 import { pluralize } from './format';
-import { ColumnHeader, LogList, gridTemplate, type ListApi } from './LogList';
+import { LogList, type ListApi } from './LogList';
+import { SAMPLE_LOG } from './sample';
 import type { Settings } from './settings';
 import { isRejected, type LogStore } from './store';
 import { RELOAD_TAIL_MIN_SECONDS, type ViewState } from './viewState';
-import { FilterBar, Header, NoMatches } from './Toolbar';
+import { FilterBar, Header, NoMatches, StatusBar } from './Toolbar';
 import { Icon } from './icons';
 import { ErrorBoundary } from './widgets';
 
@@ -110,7 +112,6 @@ export function App(props: AppProps) {
   const { indices } = result;
   const sources = useMemo(() => new Map(store.sources.map((s) => [s.info.id, s.info])), [version]);
   const multiSource = store.sources.length > 1;
-  const cols = { source: multiSource, logger: settings.showLogger, thread: settings.showThread };
   const loggers = useMemo(() => {
     const counts = new Map<string, number>();
     for (const e of entries) counts.set(e.logger, (counts.get(e.logger) ?? 0) + 1);
@@ -129,8 +130,14 @@ export function App(props: AppProps) {
     return LEVELS.filter((l) => seen.has(l) || filter.levels.includes(l));
   }, [entries, filter.levels]);
   const withDate = !Number.isNaN(firstMs) && dayKey(firstMs, settings.timeMode) !== dayKey(lastMs, settings.timeMode);
+  const cols = {
+    time: !Number.isNaN(firstMs),
+    level: presentLevels.some((level) => level !== 'OTHER'),
+    source: multiSource,
+    logger: settings.showLogger && loggers.some(([name]) => name !== ''),
+    thread: settings.showThread,
+  };
   const selectedPos = useMemo(() => positionOf(indices, entries, selected), [indices, entries, selected]);
-  const rowHeight = Math.round(settings.fontSize * 1.7);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -336,7 +343,8 @@ export function App(props: AppProps) {
 
   const removeSource = (id: number) => {
     store.remove(id);
-    patchFilter({ hiddenSources: filter.hiddenSources.filter((h) => h !== id) });
+    if (store.sources.length) patchFilter({ hiddenSources: filter.hiddenSources.filter((h) => h !== id) });
+    else clearFilters();
     if (selected?.sourceId === id) setSelected(null);
   };
 
@@ -463,9 +471,6 @@ export function App(props: AppProps) {
   const loadingSource = store.sources.find((s) => s.status === 'loading');
   const style = {
     '--lv-font': `${settings.fontSize}px`,
-    '--lv-row-h': `${rowHeight}px`,
-    '--lv-cols': gridTemplate(cols, withDate),
-    '--lv-cols-narrow': gridTemplate(cols, withDate, true),
     '--lv-details-w': detailsWidth ? `${detailsWidth}px` : undefined,
   };
 
@@ -508,6 +513,8 @@ export function App(props: AppProps) {
             onTail={setTailSeconds}
             settings={settings}
             onSettings={updateSettings}
+            onCopyFiltered={onCopyFiltered}
+            onDownload={onDownload}
             onShowRaw={props.onShowRaw}
             onAutoOpen={props.onAutoOpen}
           />
@@ -522,24 +529,18 @@ export function App(props: AppProps) {
             onLevelClick={onLevelClick}
             regexError={result.error}
             loggers={loggers}
-            shown={indices.length}
-            total={entries.length}
             filtersActive={isFilterActive(filter) || Boolean(query.trim())}
             onClear={clearFilters}
             onJump={jump}
             timeMode={settings.timeMode}
             referenceMs={firstMs}
             lastMs={lastMs}
-            onCopyFiltered={onCopyFiltered}
-            onDownload={onDownload}
           />
         </>
       )}
       {promptOpen && props.autoPrompt && (
         <div class="lv-banner" role="region" aria-label="Automatic opening">
-          <span>
-            Skip the toolbar click next time: open Raw logs from <b>{props.autoPrompt.host}</b> in LogPane automatically?
-          </span>
+          <span>Open Raw logs from <b>{props.autoPrompt.host}</b> automatically?</span>
           <button
             type="button"
             class="lv-btn lv-btn-small lv-primary"
@@ -567,17 +568,20 @@ export function App(props: AppProps) {
       <div class={`lv-main${selected ? ' lv-with-details' : ''}`}>
         <div class="lv-list-wrap">
           {store.sources.length === 0 ? (
-            <EmptyState onFiles={(f) => addFiles(f)} onPaste={addPaste} />
+            <EmptyState
+              onFiles={addFiles}
+              onPaste={addPaste}
+              onSample={() => void store.addText({ label: 'sample.log', kind: 'file' }, SAMPLE_LOG)}
+            />
           ) : (
             <>
-              <ColumnHeader cols={cols} timeMode={settings.timeMode} />
               <LogList
                 entries={entries}
                 indices={indices}
-                selected={selected}
+                selectedPos={selectedPos}
                 flash={flash}
                 onSelect={setSelected}
-                rowHeight={rowHeight}
+                fontSize={settings.fontSize}
                 highlight={result.highlight}
                 highlightMax={result.highlightMax}
                 timeMode={settings.timeMode}
@@ -656,10 +660,11 @@ export function App(props: AppProps) {
           </ErrorBoundary>
         )}
       </div>
+      {store.sources.length > 0 && <StatusBar shown={indices.length} total={entries.length} />}
       {adding && (
         <AddSourceDialog
           canFetchUrls={props.canFetchUrls}
-          onFiles={(f) => addFiles(f)}
+          onFiles={addFiles}
           onUrls={addUrls}
           onPaste={addPaste}
           onClose={() => setAdding(false)}
@@ -667,64 +672,6 @@ export function App(props: AppProps) {
       )}
       {dragging && <div class="lv-drop-overlay">Drop log files to add them</div>}
       {toast && <div class="lv-toast" role="status">{toast}</div>}
-    </div>
-  );
-}
-
-/** The toolbar icon, drawn inline (a spotlit pane with log lines under a red bar) so it needs no file. */
-function BrandMark() {
-  return (
-    <svg class="lv-brand-mark" viewBox="0 0 16 16" aria-hidden="true">
-      <rect width="16" height="16" rx="3.5" fill="#17181b" />
-      <rect x="2.5" y="2.5" width="11" height="2.2" rx="0.6" fill="#d8322b" />
-      <rect x="2.5" y="6" width="11" height="7.5" rx="0.8" fill="#eceae4" />
-      <rect x="4" y="7.8" width="6.5" height="1.3" rx="0.4" fill="#17181b" />
-      <rect x="4" y="10.4" width="4.5" height="1.3" rx="0.4" fill="#17181b" />
-    </svg>
-  );
-}
-
-function EmptyState(props: { onFiles: (files: File[]) => void; onPaste: (text: string) => void }) {
-  const [text, setText] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
-  return (
-    <div class="lv-empty">
-      <div class="lv-brand">
-        <BrandMark />
-        <h1>LogPane</h1>
-      </div>
-      <p class="lv-tagline">Structured logs, without the noise.</p>
-      <div class="lv-dropzone">
-        <div class="lv-dropzone-title">
-          Drop <code>.log</code> files anywhere on this page
-        </div>
-        <div class="lv-dim">JSON lines or plain text. Several files are merged by time.</div>
-        <button type="button" class="lv-btn lv-primary" onClick={() => fileRef.current?.click()}>
-          Choose files…
-        </button>
-      </div>
-      <div class="lv-or">
-        or paste log text below (or <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd> anywhere)
-      </div>
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        hidden
-        onChange={(e) => props.onFiles(Array.from((e.currentTarget as HTMLInputElement).files ?? []))}
-      />
-      <textarea
-        class="lv-input"
-        rows={6}
-        spellcheck={false}
-        placeholder={'{"timestamp":"2026-10-01T09:30:00Z","level":"INFO","message":"…"}'}
-        value={text}
-        onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)}
-      />
-      <button type="button" class="lv-btn" disabled={!text.trim()} onClick={() => props.onPaste(text)}>
-        Open pasted text
-      </button>
-      <p class="lv-dim lv-privacy">Everything stays in this browser tab. Nothing is uploaded anywhere.</p>
     </div>
   );
 }

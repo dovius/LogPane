@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { ordersService, paymentsService } from '../support/mocklogs';
-import { DIST, clickRow, counts, launch, levelChips, waitLoaded, type Harness } from './harness';
+import { DIST, clickRow, launch, levelChips, search, waitLoaded, waitReady, type Harness } from './harness';
 
 let h: Harness;
 const orders = ordersService(50);
@@ -59,6 +59,16 @@ describe.each([0, 1])('file viewer (%s)', (i) => {
     await waitLoaded(page, orders.total + payments.total);
     expect(await page.$$eval('.lv-src-label', (els) => els.map((e) => e.textContent))).toEqual(['orders-6f7c9d8b4-x2k4p-orders', 'payments']);
     expect(await levelChips(page)).toMatchObject({ ERROR: orders.counts.ERROR + 1 });
+    await page.close();
+  });
+
+  it('gives plain text the full row when there is no metadata', async () => {
+    const page = await h.newPage();
+    await page.goto(url());
+    await page.fill('.lv-empty textarea', 'worker started\njob completed');
+    await page.click('button:text("Open pasted text")');
+    await waitLoaded(page, 2);
+    expect(await page.textContent('.lv-head')).toBe('Message');
     await page.close();
   });
 
@@ -134,14 +144,21 @@ describe.each([0, 1])('file viewer (%s)', (i) => {
     await page.close();
   });
 
-  it('removing the last source returns to the empty state', async () => {
+  it('opens the sample, then opens pasted text without carrying over the sample filters', async () => {
     const page = await h.newPage();
     await page.goto(url());
-    await page.setInputFiles('.lv-empty input[type=file]', [paymentsFile]);
-    await waitLoaded(page, payments.total);
+    await page.click('button:text("Open sample log")');
+    await waitReady(page);
+    await search(page, 'checkout failed');
+    await clickRow(page, 'Checkout failed');
+    expect(await page.textContent('.lv-stack')).toContain('PaymentDeclinedException');
     await page.click('.lv-src-chip .lv-chip-x');
     await page.waitForSelector('.lv-empty');
-    expect(await counts(page).catch(() => null)).toBeNull();
+    expect(await page.$('.lv-count')).toBeNull();
+    await page.fill('.lv-empty textarea', payments.text);
+    await page.keyboard.press('Control+Enter');
+    await waitLoaded(page, payments.total);
+    expect(await page.inputValue('.lv-search-input')).toBe('');
     await page.close();
   });
 });

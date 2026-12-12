@@ -1,6 +1,25 @@
-# Chrome Web Store listing: LogPane
+# LogPane on the Chrome Web Store
 
-Copy these into the Chrome Web Store developer dashboard.
+## Update the existing item
+
+1. Select [LogPane](https://chromewebstore.google.com/detail/bciocgikmopgpdcdmbeicpoipgmblmai) in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Check the item ID `bciocgikmopgpdcdmbeicpoipgmblmai` and the latest package version, including any pending draft.
+2. Verify `logpane-extension.zip` against the matching `SHA256SUMS.txt`. Under **Package → Upload new package**, choose that ZIP. Check that the dashboard shows the new version. Keep the standalone HTML and store graphics outside the ZIP.
+3. Under **Store listing**, paste the description below and replace the five screenshots in numbered order. Keep the existing icon and promotional artwork.
+4. Check **Privacy practices** against the permissions below. Keep the existing distribution settings. Use the test instructions below for the reviewer.
+5. Preview the changes and check the publishing options before submitting for review. The [Google update guide](https://developer.chrome.com/docs/webstore/update) explains how to defer publication.
+
+## Reviewer test instructions
+
+```text
+No account, private server or log files are required.
+
+1. Open a new tab and click the LogPane extension button. Choose Open sample log.
+2. Select ERROR and click the failed checkout for ORD-48216. The details show a payment exception and its stack trace.
+3. Clear the filters, search for ORD-48216 and open Export to see the copy and download options.
+4. Remove sample.log and paste a few lines of text into the file viewer. Press Ctrl+Enter or Command+Enter to open them.
+
+The sample is fictional and bundled with the extension. Automatic opening on individual domains is optional and disabled by default.
+```
 
 ## Store listing
 
@@ -15,36 +34,23 @@ Copy these into the Chrome Web Store developer dashboard.
 
 **Description:**
 
-```
-Structured logs, without the noise.
+```text
+Open a JSON, NDJSON or plain-text log in your browser and jump straight to the error. LogPane shows the message, stack trace and structured fields alongside the surrounding entries.
 
-LogPane turns raw JSON and NDJSON logs into a clean, searchable, and easy-to-read interface — directly in your browser.
+Click the LogPane button on a raw log page to inspect it in place. On other pages, the button opens the file viewer. Drop in one or more files, paste text or choose Open sample log to explore a fictional checkout failure.
 
-Built for developers, DevOps engineers, and anyone working with structured application logs.
+Investigate a request
+• Search messages and fields, then filter by severity, logger or time.
+• Merge files by timestamp and select a trace ID to follow a request across services.
+• Inspect nested JSON and expand hidden stack frames.
+• Copy an entry with its surrounding lines or export the filtered results.
+• Reload or follow supported Kubernetes and OpenShift pod logs as they change.
 
-FEATURES
-• Readable JSON and NDJSON log viewer
-• Filter logs by severity: ERROR, WARN, INFO, and DEBUG
-• Instantly search messages and structured fields
-• Expand and inspect individual log entries
-• Find related events using trace IDs and correlation IDs
-• Readable Java stack traces from structured exception fields
-• Pretty-printed JSON payloads inside log messages
-• Merge several logs by time and follow one request across services
-• Reload and live tail for Kubernetes and OpenShift pod logs
-• Copy or export exactly the entries you filtered
-• Dark and light themes
-• Open local log files or inspect supported browser pages
-• Fast navigation through large log files
+Press / to search, n for the next error or w for the next warning. In narrow windows, the message gets its own line. The viewer follows your system’s light or dark theme.
 
-PRIVACY FIRST
-Your logs stay on your device. LogPane processes data locally in your browser, with no account, external processing servers, or tracking.
+LogPane processes logs locally in the browser. It has no accounts, analytics or tracking. When you use Reload, Tail or Add log with a URL, LogPane requests logs from the same site. You choose which sites can open supported log pages automatically.
 
-No complicated setup. No subscriptions. Just readable logs.
-
-Open source. Free to use.
-
-Make sense of your logs with LogPane.
+Free and open source.
 
 All product names mentioned are trademarks of their respective owners. LogPane is an independent open-source project.
 ```
@@ -64,7 +70,9 @@ Supported formats, for reference:
 - `<timestamp> {json}` lines
 - Plain-text lines (shown as-is)
 
-**Graphics** (in this folder; all made from fictional demo data, `node scripts/make-demo.mjs`):
+### Store graphics
+
+The screenshots use fictional data from `scripts/make-demo.mjs`. See [Google’s image specifications](https://developer.chrome.com/docs/webstore/images).
 
 | File | Use | Size |
 | --- | --- | --- |
@@ -83,61 +91,32 @@ Screenshots are rendered at 10/9 from a 1152×720 layout, so text stays readable
 npm run build && LOGPANE_STORE_SHOTS=1 LOGPANE_SKIP_BUILD=1 npx vitest run --config vitest.e2e.config.ts test/e2e/store-shots.e2e.ts
 ```
 
-## Privacy practices tab
+## Privacy practices
 
-**Single purpose:**
+**Single purpose**
 
-> LogPane displays structured (JSON / NDJSON) log text as a searchable, filterable viewer, either on the page the user opens it on or from files the user selects.
+> LogPane lets users read, search and filter logs from a browser tab, selected files or pasted text.
 
-**Permission justifications:**
+**Permission justifications**
 
-- **activeTab:** When the user clicks the toolbar button, LogPane reads the log text of the current tab to display it in the viewer. No other tabs are accessed.
-- **scripting:** Injects the viewer into the current tab after the user clicks the toolbar button, or on domains the user explicitly enabled.
-- **storage:** Stores display settings (time zone, font size, columns), the domains the user enabled for automatic opening, and the domains where the user declined the suggestion. While a Reload reloads the tab, the current view (search, filters, selected line) is kept in in-memory session storage for that tab and deleted as soon as the page reopens. Log content is never stored.
-- **Host permissions (optional):** Requested at runtime only for the specific https domains the user adds in the options page (plain http only for localhost, no wildcards). On those domains, Kubernetes / OpenShift "Raw" pod log pages open in the viewer automatically. Nothing is requested at install time.
+| Permission | Why LogPane needs it |
+| --- | --- |
+| `activeTab` | Clicking the toolbar button lets LogPane read the current tab’s log text and display it in that tab. |
+| `scripting` | LogPane inserts the viewer into the current tab on request or into supported log pages on sites the user has enabled. |
+| `storage` | LogPane saves display preferences and site choices locally. When Reload or Tail requires a page reload, it temporarily keeps the URL, search, filters and selection in memory to restore the view. It does not save log files. |
+| Optional host access | The user can enable automatic opening of Raw pod logs on individual HTTPS hosts. The extension requests access to each chosen host at runtime. HTTP is limited to localhost and 127.0.0.1. |
 
-**Remote code:** No, I am not using remote code. All JavaScript is bundled in the package.
+**Remote code** — All JavaScript ships in the extension package.
 
-**Data usage:** the User Data FAQ requires disclosing user data even when it is processed only locally ("Extensions are required to disclose how they handle user data, even when data is processed or stored locally"). Page and file text count as user data, so:
-- Tick **Website content** only. That is the log text LogPane reads from the current page or from files you open.
-- Leave everything else unticked: personally identifiable info, health, financial, authentication, personal communications, location, web history, user activity.
-- Tick all three certifications:
-  - I do not sell or transfer user data to third parties, outside of the approved use cases.
-  - I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
-  - I do not use or transfer user data to determine creditworthiness or for lending purposes.
-- Reviewer note, if asked: "Log text is read only to display it. It is processed in memory in the tab and never transmitted or stored. Extension pages enforce `connect-src 'none'`."
+**Data usage** — The existing listing declares **Website content**. LogPane processes log text in the browser to display, search and filter it. Check the [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) and confirm that the three dashboard certifications still apply before submitting.
 
-**Privacy policy URL:** `https://github.com/dovius/LogPane/blob/main/PRIVACY.md`
+- [Privacy policy](https://github.com/dovius/LogPane/blob/main/PRIVACY.md)
+- [Homepage](https://github.com/dovius/LogPane)
+- [Support](https://github.com/dovius/LogPane/issues)
 
-## Before submitting
+## Package checks
 
-**Name**
-- [ ] Check that you can use the name. A hosted product called **Logpane** already exists (logpane.dev, analytics / error tracking, pub.dev package `logpane`).
-  - Search EUIPO / TMview and USPTO for "LOGPANE" in classes 9 and 42.
-  - If the name is taken or contested, rename before the first submission. The listing name is hard to change once users know it.
-
-**Repository and links**
-- [ ] Repository is public. Privacy policy URL: `https://github.com/dovius/LogPane/blob/main/PRIVACY.md`.
-- [ ] Enable **Settings → Security → Private vulnerability reporting** on GitHub (SECURITY.md points to it).
-- [ ] Homepage / support URL: `https://github.com/dovius/LogPane` (also in `manifest.json` → `homepage_url`).
-
-**Developer account** (Chrome Web Store dashboard)
-- [ ] Register with a personal Google account. Use a personal contact email; it is shown to users.
-- [ ] Turn on 2-Step Verification (mandatory for publishing), ideally with a security key.
-- [ ] Verify the contact email. Enforcement notices go there.
-- [ ] Pay the one-time registration fee.
-- [ ] Trader declaration (EU Digital Services Act): a free, non-commercial open-source hobby project is normally **non-trader**. Declare "trader" only if you sell it or use it professionally to make money. A trader's name, address and contact are published.
-
-**Package**
-- [ ] `npm ci && npm test && npm run zip` → upload `logpane-extension.zip`. It includes `LICENSE` and `THIRD_PARTY_LICENSES.txt` (Preact, MIT).
-- [ ] Fill in the privacy practices tab as above. Use the description with the trademark notice at the end.
-- [ ] Optionally replace `LogPane contributors` in `LICENSE` with your name.
-
-**Review**
-- Expect a longer, in-depth review: `optional_host_permissions` covers all https sites (`https://*/*`, plus `http://localhost/*` and `http://127.0.0.1/*`). They are only requested per domain at runtime; say so in the host permission justification.
-- Before uploading, test the zip in a clean Chrome profile: Load unpacked → Raw page → toolbar button → options → add a domain → auto-open.
-- Distribution: keep "Public" and all regions. Visibility can start as "Unlisted" for a soft launch.
-
-**After publishing**
-- The same zip can be submitted to Microsoft Edge Add-ons (partner.microsoft.com). No code changes are needed.
-- Every update needs a higher version: run `npm version patch|minor|major` (it bumps `package.json`, which the build copies into the manifest, and tags `vX.Y.Z`), then `npm run zip` and upload.
+- Follow the [release steps](../README.md#releasing). The build copies the version from `package.json` into `manifest.json`.
+- Check that the ZIP has `manifest.json`, `LICENSE` and `THIRD_PARTY_LICENSES.txt` at its root.
+- Extract the ZIP, use **Load unpacked** in a clean Chrome profile and run the reviewer steps above. Also check the toolbar button on a Raw page and the optional site settings.
+- Compare permissions and data handling with the last store version before reusing the text above.

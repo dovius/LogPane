@@ -18,6 +18,7 @@ describe('entryToCells', () => {
   it('entries without a timestamp or level leave those columns empty', () => {
     expect(entryToCells(one('{"message":"no time"}'), ALL)).toEqual(['', '', '', '', 'no time']);
     expect(entryToCells(one('just text'), ALL)).toEqual(['', '', '', '', 'just text']);
+    expect(entryToCells(one('just text'), { ...ALL, time: false, level: false, logger: false, thread: false })).toEqual(['just text']);
   });
 
   it('keeps one line per cell except the message, and no tabs anywhere', () => {

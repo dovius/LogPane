@@ -6,7 +6,7 @@ import type { Level, LevelCounts } from '../core/types';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, type Settings } from './settings';
 import type { SourceState } from './store';
 import { RELOAD_TAIL_MIN_SECONDS, TAIL_OPTIONS } from './viewState';
-import { Icon } from './icons';
+import { Brand, Icon } from './icons';
 import { Popover } from './widgets';
 
 /** Quick ranges of the Time filter, counted back from the newest entry (logs are often hours old). */
@@ -28,6 +28,8 @@ export function Header(props: {
   onTail: (seconds: number) => void;
   settings: Settings;
   onSettings: (patch: Partial<Settings>) => void;
+  onCopyFiltered: (format: 'text' | 'ndjson') => void;
+  onDownload: () => void;
   onShowRaw?: () => void;
   onAutoOpen?: () => void;
 }) {
@@ -35,18 +37,19 @@ export function Header(props: {
   const multi = props.sources.length > 1;
   return (
     <header class="lv-header">
+      <Brand />
       <div class="lv-sources">
         {props.sources.map((src) => {
           const hidden = props.hiddenSources.includes(src.info.id);
           const title = [src.info.label, src.info.url, src.error && `Error: ${src.error}`].filter(Boolean).join('\n');
           return (
-            <span class={`lv-chip lv-src-chip${hidden ? ' lv-off' : ''}${src.status === 'error' ? ' lv-err' : ''}`} title={title}>
-              <button type="button" class="lv-chip-main" onClick={() => multi && props.onToggleSource(src.info.id)} title={multi ? 'Show / hide this source' : title}>
+            <span key={src.info.id} class={`lv-chip lv-src-chip${hidden ? ' lv-off' : ''}${src.status === 'error' ? ' lv-err' : ''}`} title={title}>
+              <button type="button" class="lv-chip-main" disabled={!multi} aria-pressed={multi ? !hidden : undefined} onClick={() => props.onToggleSource(src.info.id)} title={multi ? 'Show / hide this source' : title}>
                 <i class="lv-dot" style={{ background: src.info.color }} />
                 <span class="lv-src-label">{src.info.label}</span>
                 {src.status === 'loading' && <span class="lv-dim"> {Math.round(src.progress * 100)}%</span>}
                 {src.status === 'error' && <span class="lv-err-text"> ⚠ {src.error}</span>}
-                {src.status === 'ready' && <span class="lv-dim"> {src.entries.length.toLocaleString()}</span>}
+                {src.status === 'ready' && <span class="lv-src-count"> {src.entries.length.toLocaleString()}</span>}
               </button>
               {(multi || props.mode === 'standalone') && (
                 <button type="button" class="lv-chip-x" title="Remove this source" aria-label="Remove source" onClick={() => props.onRemoveSource(src.info.id)}>
@@ -56,10 +59,10 @@ export function Header(props: {
             </span>
           );
         })}
-        <button type="button" class="lv-btn" onClick={props.onAdd} title="Add another log (file or Raw URL) and merge by time">
-          + <span class="lv-btn-text">Add log</span>
-        </button>
       </div>
+      <button type="button" class="lv-btn lv-add" onClick={props.onAdd} title="Add another log and merge by time" aria-label="Add log">
+        + <span>Add log</span>
+      </button>
 
       <div class="lv-header-right">
         {props.canRefetch && (
@@ -91,7 +94,7 @@ export function Header(props: {
             </label>
           </>
         )}
-        <Popover label="View ▾" align="right">
+        <Popover label={<><Icon name="view" /> View ▾</>} align="right">
           {() => (
             <div class="lv-menu lv-view-menu">
               <div class="lv-menu-row">
@@ -137,9 +140,18 @@ export function Header(props: {
         </Popover>
         {props.onShowRaw && (
           <button type="button" class="lv-btn" onClick={props.onShowRaw} title="Show the original raw text">
-            Raw
+            <Icon name="code" /> Raw
           </button>
         )}
+        <Popover label={<><Icon name="download" /> Export ▾</>} buttonClass="lv-primary" align="right">
+          {(close) => (
+            <div class="lv-menu lv-export-menu">
+              <button type="button" class="lv-btn" onClick={() => { props.onCopyFiltered('text'); close(); }}><Icon name="copy" /> Copy shown as text</button>
+              <button type="button" class="lv-btn" onClick={() => { props.onCopyFiltered('ndjson'); close(); }}><Icon name="copy" /> Copy shown as raw JSON lines</button>
+              <button type="button" class="lv-btn" onClick={() => { props.onDownload(); close(); }}><Icon name="download" /> Download shown (.log)</button>
+            </div>
+          )}
+        </Popover>
       </div>
     </header>
   );
@@ -247,7 +259,7 @@ function TimeRange(props: { filter: FilterState; onFilter: (patch: Partial<Filte
   // the log's own first / last time as the example
   const hint = (ms: number, fallback: string) => (Number.isNaN(ms) ? fallback : timeText(ms, props.timeMode).slice(11, 19));
   return (
-    <Popover label={<>{label} ▾</>} title={`Time range (${zone})`} buttonClass={active ? 'lv-active' : ''}>
+    <Popover label={<><Icon name="clock" /> {label} ▾</>} title={`Time range (${zone})`} buttonClass={active ? 'lv-active' : ''}>
       {(close) => (
         <div class="lv-time-picker">
           <div class="lv-time-fields">
@@ -328,16 +340,12 @@ export function FilterBar(props: {
   onLevelClick: (level: Level, multi: boolean) => void;
   regexError?: string;
   loggers: [string, number][];
-  shown: number;
-  total: number;
   filtersActive: boolean;
   onClear: () => void;
   onJump: (kind: 'error' | 'warn', dir: 1 | -1) => void;
   timeMode: TimeMode;
   referenceMs: number;
   lastMs: number;
-  onCopyFiltered: (format: 'text' | 'ndjson') => void;
-  onDownload: () => void;
 }) {
   const f = props.filter;
   const [loggerQuery, setLoggerQuery] = useState('');
@@ -346,27 +354,32 @@ export function FilterBar(props: {
   return (
     <div class="lv-filterbar">
       <div class={`lv-search${props.regexError ? ' lv-invalid' : ''}`}>
+        <Icon name="search" />
         <input
           ref={props.inputRef}
+          aria-label="Search logs"
+          aria-keyshortcuts="/"
+          aria-invalid={Boolean(props.regexError)}
           class="lv-search-input"
           type="search"
-          placeholder={f.regex ? 'Regular expression…' : 'Search…  (/)'}
+          placeholder={f.regex ? 'Regular expression…' : 'Search logs…'}
           value={props.query}
           spellcheck={false}
           onInput={(e) => props.onQuery((e.currentTarget as HTMLInputElement).value)}
           title={props.regexError ?? 'Terms are ANDed, "exact phrase", -exclude'}
         />
-        <button type="button" class={`lv-toggle${f.regex ? ' lv-on' : ''}`} title="Regular expression" onClick={() => props.onFilter({ regex: !f.regex })}>
+        {!props.query && <kbd>/</kbd>}
+        <button type="button" aria-pressed={f.regex} aria-label="Regular expression" class={`lv-toggle${f.regex ? ' lv-on' : ''}`} title="Regular expression" onClick={() => props.onFilter({ regex: !f.regex })}>
           .*
         </button>
-        <button type="button" class={`lv-toggle${f.caseSensitive ? ' lv-on' : ''}`} title="Case sensitive" onClick={() => props.onFilter({ caseSensitive: !f.caseSensitive })}>
+        <button type="button" aria-pressed={f.caseSensitive} aria-label="Case sensitive" class={`lv-toggle${f.caseSensitive ? ' lv-on' : ''}`} title="Case sensitive" onClick={() => props.onFilter({ caseSensitive: !f.caseSensitive })}>
           Aa
         </button>
       </div>
 
       <LevelChips present={props.presentLevels} counts={props.counts} levels={f.levels} onLevelClick={props.onLevelClick} />
 
-      <Popover label={f.loggers.length ? `Logger (${f.loggers.length})` : 'Logger'} buttonClass={f.loggers.length ? 'lv-active' : ''}>
+      <Popover label={<><Icon name="layers" /> {f.loggers.length ? `Logger (${f.loggers.length})` : 'Logger'}</>} buttonClass={f.loggers.length ? 'lv-active' : ''}>
         {() => {
           const q = loggerQuery.toLowerCase();
           const list = props.loggers.filter(([name]) => !q || name.toLowerCase().includes(q));
@@ -404,36 +417,36 @@ export function FilterBar(props: {
         </span>
       )}
       {props.filtersActive && (
-        <button type="button" class="lv-btn lv-btn-small" onClick={props.onClear}>
-          Clear filters
+        <button type="button" class="lv-btn lv-clear" onClick={props.onClear}>
+          <Icon name="close" /> Clear filters
         </button>
       )}
 
-      {/* one group: in a narrow window it moves to the next line as a whole, still on the right */}
-      <div class="lv-filter-end">
-        <div class="lv-seg" role="group" aria-label="Jump">
-          <button type="button" title="Previous error (N)" aria-label="Previous error" onClick={() => props.onJump('error', -1)}>
-            <Icon name="left" />
-          </button>
-          <span class="lv-seg-label lv-lvl-ERROR">ERROR</span>
-          <button type="button" title="Next error (n)" aria-label="Next error" onClick={() => props.onJump('error', 1)}>
-            <Icon name="right" />
-          </button>
-        </div>
-        <span class="lv-count" title="Entries shown / total">
-          {props.shown.toLocaleString()} / {props.total.toLocaleString()}
-        </span>
-        <Popover label="Export ▾" align="right">
-          {(close) => (
-            <div class="lv-menu">
-              <button type="button" class="lv-btn" onClick={() => { props.onCopyFiltered('text'); close(); }}>Copy shown as text</button>
-              <button type="button" class="lv-btn" onClick={() => { props.onCopyFiltered('ndjson'); close(); }}>Copy shown as raw JSON lines</button>
-              <button type="button" class="lv-btn" onClick={() => { props.onDownload(); close(); }}>Download shown (.log)</button>
-            </div>
-          )}
-        </Popover>
+      <div class="lv-jump" role="group" aria-label="Jump to error">
+        <span>Errors</span>
+        <button type="button" title="Previous error (N)" aria-label="Previous error" onClick={() => props.onJump('error', -1)}>
+          <Icon name="up" />
+        </button>
+        <button type="button" title="Next error (n)" aria-label="Next error" onClick={() => props.onJump('error', 1)}>
+          <Icon name="down" />
+        </button>
       </div>
     </div>
+  );
+}
+
+export function StatusBar(props: { shown: number; total: number }) {
+  return (
+    <footer class="lv-status">
+      <span class="lv-count" title="Entries shown / total">
+        <b>{props.shown.toLocaleString()}</b> / {props.total.toLocaleString()} {props.total === 1 ? 'entry' : 'entries'}
+      </span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+      <span><kbd>n</kbd> Next error</span>
+      <span><kbd>w</kbd> Next warning</span>
+      <span><kbd>c</kbd> Copy entry</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </footer>
   );
 }
 
@@ -459,6 +472,7 @@ export function NoMatches(props: {
   if (props.hiddenSourceLabels.length) chips.push([`Hidden ${props.hiddenSourceLabels.join(', ')}`, () => props.onFilter({ hiddenSources: [] })]);
   return (
     <div class={`lv-overlay-msg lv-nomatch${props.error ? ' lv-overlay-error' : ''}`} role="status">
+      <Icon name="search" />
       <div class="lv-nomatch-title">{props.error ? `Search: ${props.error}` : 'No entries match the filters.'}</div>
       {chips.length > 1 && (
         <div class="lv-nomatch-chips">

@@ -151,6 +151,9 @@ describe('display settings', () => {
     await page.click('.lv-seg button:text("A+")');
     expect(await height()).toBeGreaterThan(before);
     expect(await page.textContent('.lv-view-menu')).toContain('14px');
+    const columnStarts = (selector: string) => page.locator(selector).first().locator('> span').evaluateAll((cells) =>
+      cells.map((cell) => cell.getBoundingClientRect().left));
+    expect(await columnStarts('.lv-head')).toEqual(await columnStarts('.lv-list .lv-row'));
     for (let i = 0; i < 20 && !(await smaller.isDisabled()); i++) await smaller.click();
     expect(await smaller.isDisabled()).toBe(true); // clamped
     expect(((await h.storage()).lvSettings as { fontSize: number }).fontSize).toBe(9);
@@ -223,6 +226,20 @@ describe('themes and small screens', () => {
       await waitLoaded(page, orders.total);
       await clickRow(page, 'Order created');
       expect(await fitsHorizontally(page)).toBe(true);
+      if (width === 360) {
+        await page.waitForFunction(() => {
+          const row = document.querySelector('.lv-sel')!.getBoundingClientRect();
+          const list = document.querySelector('.lv-list')!;
+          const top = list.getBoundingClientRect().top;
+          return row.top >= top && row.bottom <= top + list.clientHeight;
+        });
+        const message = await page.locator('.lv-sel .lv-c-msg').boundingBox();
+        expect(message!.width).toBeGreaterThan(width * 0.9);
+      }
+      await page.click('.lv-filterbar button:text-is("Logger")');
+      const menu = await page.locator('.lv-popover').boundingBox();
+      expect(menu!.x).toBeGreaterThanOrEqual(0);
+      expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
       await page.close();
     });
   }

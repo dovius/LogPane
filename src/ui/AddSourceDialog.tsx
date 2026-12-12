@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Icon } from './icons';
 
 export function AddSourceDialog(props: {
   canFetchUrls: boolean;
@@ -11,8 +12,18 @@ export function AddSourceDialog(props: {
   const [pasted, setPasted] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const firstRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => firstRef.current?.focus(), []);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  const addFiles = (files: FileList | null | undefined) => {
+    if (!files?.length) return;
+    props.onFiles(Array.from(files));
+    props.onClose();
+  };
 
   const submit = () => {
     const list = urls.split(/\s+/).map((u) => u.trim()).filter(Boolean);
@@ -22,10 +33,13 @@ export function AddSourceDialog(props: {
   };
 
   return (
-    <div class="lv-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="lv-modal" role="dialog" aria-label="Add log" onKeyDown={(e) => e.key === 'Escape' && props.onClose()}>
-        <h2>Add log</h2>
-        <p class="lv-dim">Added logs are merged with the current ones by timestamp, so you can follow one traceId across services.</p>
+    <dialog class="lv-modal-backdrop" ref={dialogRef} aria-label="Add log" onCancel={props.onClose} onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div class="lv-modal">
+        <div class="lv-modal-title">
+          <h2>Add log</h2>
+          <button type="button" class="lv-icon-btn" aria-label="Close dialog" onClick={props.onClose}><Icon name="close" /></button>
+        </div>
+        <p class="lv-dim">LogPane merges new entries with your open logs by timestamp.</p>
 
         <div
           class={`lv-dropzone${dragOver ? ' lv-over' : ''}`}
@@ -38,16 +52,12 @@ export function AddSourceDialog(props: {
             e.preventDefault();
             e.stopPropagation();
             setDragOver(false);
-            const files = Array.from(e.dataTransfer?.files ?? []);
-            if (files.length) {
-              props.onFiles(files);
-              props.onClose();
-            }
+            addFiles(e.dataTransfer?.files);
           }}
         >
-          Drop .log files here or{' '}
-          <button type="button" class="lv-link" onClick={() => fileRef.current?.click()}>
-            choose files
+          <Icon name="folder" /> Drop log files here or
+          <button type="button" class="lv-btn" onClick={() => fileRef.current?.click()}>
+            Choose files
           </button>
           <input
             ref={fileRef}
@@ -55,36 +65,32 @@ export function AddSourceDialog(props: {
             multiple
             hidden
             accept=".log,.txt,.json,.jsonl,.ndjson,text/plain,application/json"
-            onChange={(e) => {
-              const files = Array.from((e.currentTarget as HTMLInputElement).files ?? []);
-              if (files.length) {
-                props.onFiles(files);
-                props.onClose();
-              }
-            }}
+            onChange={(e) => addFiles(e.currentTarget.files)}
           />
         </div>
 
         {props.canFetchUrls && (
           <label class="lv-field">
-            <span>Raw log URLs (one per line). Console pod-log page URLs are converted automatically.</span>
+            <span>Raw log URLs</span>
             <textarea
-              ref={firstRef}
+              autoFocus
               class="lv-input"
               rows={3}
               spellcheck={false}
-              placeholder="https://console-openshift-console.apps…/api/kubernetes/api/v1/namespaces/<ns>/pods/<pod>/log?container=<c>"
+              placeholder="One URL per line from this domain"
               value={urls}
               onInput={(e) => setUrls((e.currentTarget as HTMLTextAreaElement).value)}
             />
+            <small class="lv-dim">Console pod log links convert to Raw URLs automatically.</small>
           </label>
         )}
 
         <label class="lv-field">
-          <span>…or paste log text</span>
+          <span>Paste log text</span>
           <textarea
-            ref={props.canFetchUrls ? undefined : firstRef}
+            autoFocus={!props.canFetchUrls}
             class="lv-input"
+            placeholder="JSON, NDJSON, or plain text"
             rows={4}
             spellcheck={false}
             value={pasted}
@@ -101,6 +107,6 @@ export function AddSourceDialog(props: {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

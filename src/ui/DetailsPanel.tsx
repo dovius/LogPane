@@ -249,18 +249,19 @@ export function DetailsPanel(props: {
           </div>
         </div>
         <div class="lv-dtools">
-          <button type="button" class="lv-btn lv-btn-small" title="Copy as readable text (c)" onClick={() => props.onCopy('entry')}>
-            Copy entry
-          </button>
-          <button type="button" class="lv-btn lv-btn-small" onClick={() => props.onCopy('json')}>
-            {e.json ? 'Copy JSON' : 'Copy raw'}
-          </button>
-          <button type="button" class="lv-btn lv-btn-small" title="Copy this entry with the surrounding lines (unfiltered)" onClick={() => props.onCopy('context')}>
-            Copy ±{props.contextLines} lines
-          </button>
-          <span class="lv-grow" />
+          <div class="lv-seg" role="group" aria-label="Copy">
+            <button type="button" title="Copy as readable text (c)" onClick={() => props.onCopy('entry')}>
+              <Icon name="copy" /> Copy entry
+            </button>
+            <button type="button" aria-label={e.json ? 'Copy JSON' : 'Copy raw'} onClick={() => props.onCopy('json')}>
+              <span>Copy</span> {e.json ? 'JSON' : 'raw'}
+            </button>
+            <button type="button" aria-label={`Copy ±${props.contextLines} lines`} title="Copy this entry with the surrounding lines (unfiltered)" onClick={() => props.onCopy('context')}>
+              <span>Copy</span> ±{props.contextLines} lines
+            </button>
+          </div>
           <button type="button" class="lv-btn lv-btn-small" onClick={props.onShowInContext} title="Clear filters and scroll to this entry">
-            Show in context
+            <Icon name="context" /> Show in context
           </button>
         </div>
       </header>
@@ -270,9 +271,7 @@ export function DetailsPanel(props: {
           <h3>
             Message
             <span class="lv-grow" />
-            <button type="button" class="lv-btn lv-btn-small" aria-label="Copy message" title="Copy message" onClick={() => props.onCopyText(message, 'message')}>
-              Copy
-            </button>
+            <IconButton label="Copy message" icon="copy" onClick={() => props.onCopyText(message, 'message')} />
           </h3>
           {embedded ? (
             <>
@@ -304,9 +303,7 @@ export function DetailsPanel(props: {
                   {showAllFrames ? 'Hide framework frames' : 'Show all frames'}
                 </button>
               )}
-              <button type="button" class="lv-btn lv-btn-small" aria-label="Copy stack trace" title="Copy stack trace" onClick={() => props.onCopy('stack')}>
-                Copy
-              </button>
+              <IconButton label="Copy stack trace" icon="copy" onClick={() => props.onCopy('stack')} />
             </h3>
             {chain.length > 0 && (
               <ol class="lv-chain">

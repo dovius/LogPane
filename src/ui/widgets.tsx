@@ -1,5 +1,5 @@
 import { Component, type ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { TextPiece } from '../core/filter';
 import { TOO_DEEP, safeStringify, visibleControls } from '../core/safeText';
 import { jsonTextTokens } from './format';
@@ -47,6 +47,22 @@ export function Popover(props: {
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // The toolbar wraps, and applying a filter can move the trigger while its menu is open.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const menu = panel.current!;
+    const place = () => {
+      const { left, right, bottom } = ref.current!.getBoundingClientRect();
+      const x = props.align === 'right' ? right - menu.offsetWidth : left;
+      menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${bottom + 6}px`;
+      menu.style.maxHeight = `${innerHeight - bottom - 14}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  });
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -56,6 +72,7 @@ export function Popover(props: {
       if (e.key === 'Escape') {
         e.stopPropagation();
         setOpen(false);
+        ref.current?.querySelector('button')?.focus();
       }
     };
     document.addEventListener('mousedown', onDown, true);
@@ -67,10 +84,10 @@ export function Popover(props: {
   }, [open]);
   return (
     <div class="lv-popover-wrap" ref={ref}>
-      <button type="button" class={`lv-btn ${props.buttonClass ?? ''}${open ? ' lv-on' : ''}`} title={props.title} onClick={() => setOpen(!open)}>
+      <button type="button" aria-expanded={open} class={`lv-btn ${props.buttonClass ?? ''}${open ? ' lv-on' : ''}`} title={props.title} onClick={() => setOpen(!open)}>
         {props.label}
       </button>
-      {open && <div class={`lv-popover lv-popover-${props.align ?? 'left'}`}>{props.children(() => setOpen(false))}</div>}
+      {open && <div class="lv-popover" ref={panel}>{props.children(() => setOpen(false))}</div>}
     </div>
   );
 }
